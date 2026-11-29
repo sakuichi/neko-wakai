@@ -25,7 +25,7 @@ async function loadInvite() {
 }
 
 // 決めた紹介文と、コピーしたときの知らせ
-const INVITE = '膝に乗ってくれるまで、7日間。ネコのサインを読みとって、ネコと和解せよ。';
+const INVITE = '野良猫が膝に乗ってくれるまで、7日間。ネコのサインを読みとって、ネコと和解せよ。';
 const INVITE_COPIED = '紹介文をコピーしました';
 const URL_SAMPLE = 'https://example.com/neko/';
 

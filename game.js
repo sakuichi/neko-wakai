@@ -3038,7 +3038,7 @@ __modules['src/data/texts.js'] = (() => {
     imageFailed: '画像を作れませんでした',
     tags: ['#ネコと和解せよ', '#ネコ和解ゲーム'],
     // タイトルの「シェア」（紹介）。文＋タグ＋URL で渡す（src/game/shareCard.js の invitePost）
-    invite: '膝に乗ってくれるまで、7日間。ネコのサインを読みとって、ネコと和解せよ。',
+    invite: '野良猫が膝に乗ってくれるまで、7日間。ネコのサインを読みとって、ネコと和解せよ。',
     inviteCopied: '紹介文をコピーしました',
     reconciled: (day) => [`${day}日目で`, 'ネコと和解した'],
     notReconciled: ['7日かけても、', 'ネコと和解できなかった'],

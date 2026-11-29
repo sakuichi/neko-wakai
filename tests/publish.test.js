@@ -8,7 +8,7 @@ import vm from 'node:vm';
 
 const PAGE_URL = 'https://sakuichi.github.io/neko-wakai/';
 const PAGE_TITLE = 'ネコと和解せよ 〜猫が来るまでの7日間〜';
-const PAGE_DESCRIPTION = '膝に乗ってくれるまで、7日間。ネコのサインを読みとって、少しずつ仲良くなって、ネコと和解せよ。すぐに遊べるブラウザゲーム。';
+const PAGE_DESCRIPTION = '野良猫が膝に乗ってくれるまで、7日間。ネコのサインを読みとって、少しずつ仲良くなって、ネコと和解せよ。すぐに遊べるブラウザゲーム。';
 
 const fileUrl = (path) => new URL(`../${path}`, import.meta.url);
 function readText(path) {

@@ -1,12 +1,15 @@
 // リンク用の絵（ogp.png）とアイコン（icon.png）を、ゲームと同じ描画で書き出す道具。ゲームには含めない
 // 使い方：npm run build のあと tools/ogp/index.html を開き、「保存」で書き出してリポジトリの直下に置く
-import { createRenderer, drawCatPortrait } from '../../src/render/renderer.js';
+import { createRenderer, drawCatPortrait, FACE_SHAPES } from '../../src/render/renderer.js';
 import { TITLE } from '../../src/data/texts.js';
 
 const FONT = '"Hiragino Maru Gothic ProN", "Hiragino Maru Gothic Pro", "BIZ UDPGothic", "Yu Gothic UI", "Meiryo", sans-serif';
 const COLOR = { paper: '#fdf6ec', ink: '#5a3e2b', soft: '#8a6d58', accent: '#d9823b', paw: 'rgba(244, 182, 194, 0.55)', icon: '#fbe3cf' };
 const COAT = 'chatora';
-const CATCH = '膝に乗ってくれるまで、7日間。';
+// リンク用の絵とアイコンの猫の顔（輪郭は「まんまる」）
+const FACE = { shape: 'maru', ears: 'normal' };
+// 題名の上の一文。1行では猫の絵にかかるので、2行に分ける
+const CATCH = ['野良猫が膝に乗ってくれるまで、', '7日間。'];
 const OGP_W = 1200;
 const OGP_H = 630;
 const ICON_SIZE = 180;
@@ -28,7 +31,7 @@ function newCanvas(w, h) {
 function drawCloseup() {
   const canvas = newCanvas(360, 640);
   const r = createRenderer(canvas);
-  const view = { scene: 'name', closeup: true, coat: COAT, personality: 'amaenbo', face: { shape: 'mochi', ears: 'normal' }, cat: { mode: 'look', distance: 0 } };
+  const view = { scene: 'name', closeup: true, coat: COAT, personality: 'amaenbo', face: FACE, cat: { mode: 'look', distance: 0 } };
   for (let i = 0; i < 8; i++) r.draw(view, i * 0.1, 0.1);
   canvas.width = 360 * SHOT_K;
   canvas.height = 640 * SHOT_K;
@@ -76,7 +79,7 @@ function drawOgp() {
     ctx.font = `bold ${size}px ${FONT}`;
     ctx.fillText(s, x, y);
   };
-  text(CATCH, 38, 70, 185, COLOR.soft);
+  CATCH.forEach((line, i) => text(line, 36, 70, 150 + i * 48, COLOR.soft));
   // 題名は「ネコと」で改行する
   const cut = TITLE.main.indexOf('と') + 1;
   text(TITLE.main.slice(0, cut), 124, 64, 300, COLOR.ink);
@@ -88,16 +91,19 @@ function drawOgp() {
 function drawIcon() {
   const size = 960;
   const cat = newCanvas(size, size);
-  drawCatPortrait(cat, COAT);
+  drawCatPortrait(cat, COAT, { face: FACE });
   const head = newCanvas(size, size);
   const h = head.getContext('2d');
-  // 体と尻尾を切り落とす：耳のある上側はそのまま、下側はあごの形（renderer.js の FACE_SHAPES.mochi と同じ曲線）
-  const cx = 480, cy = 476, w = 259, d = 204;
+  // 体と尻尾を切り落とす：耳のある上側はそのまま、下側はあごの形（renderer.js の FACE_SHAPES と同じ曲線）。
+  // 顔の1単位は 960/120×0.62 画素（drawCatPortrait の倍率）。輪郭の線の太さのぶん、横は11画素・下は15.5画素広げる
+  const S = FACE_SHAPES[FACE.shape];
+  const unit = (size / 120) * 0.62;
+  const cx = 480, cy = 476 + S.cy * unit, w = S.w * unit + 11, d = (S.bottom - S.cy) * unit + 15.5;
   h.beginPath();
   h.rect(0, 0, size, cy);
   h.moveTo(cx + w, cy - 1);
-  h.bezierCurveTo(cx + w, cy + d * 0.71, cx + w * 0.56, cy + d, cx, cy + d);
-  h.bezierCurveTo(cx - w * 0.56, cy + d, cx - w, cy + d * 0.71, cx - w, cy - 1);
+  h.bezierCurveTo(cx + w, cy + d * S.bS, cx + w * S.bR, cy + d, cx, cy + d);
+  h.bezierCurveTo(cx - w * S.bR, cy + d, cx - w, cy + d * S.bS, cx - w, cy - 1);
   h.closePath();
   h.clip();
   h.drawImage(cat, 0, 0);
