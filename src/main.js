@@ -10,6 +10,8 @@ import { createDebugPanel } from './ui/debugPanel.js';
 import { createSound } from './ui/sound.js';
 import { createMusic } from './ui/music.js';
 import { createPauseMenu } from './ui/pauseMenu.js';
+import { createInviteShare } from './ui/sharePanel.js';
+import { invitePost } from './game/shareCard.js';
 import { createTitleScene } from './scenes/titleScene.js';
 import { createNameScene } from './scenes/nameScene.js';
 import { createDayScene } from './scenes/dayScene.js';
@@ -104,7 +106,15 @@ function goTitle() {
 
 // タイトルの画面だけを出す（ねこ手帳から戻るときは、次の猫を選び直さない）
 function showTitle() {
-  scene = createTitleScene({ screenEl, onStart: goIntro, onNotebook: goNotebook, onReroll: rerollTitleCat });
+  scene = createTitleScene({ screenEl, onStart: goIntro, onNotebook: goNotebook, onReroll: rerollTitleCat, onShare: shareInvite });
+}
+
+// タイトルの「シェア」：紹介文を共有メニュー／Xに渡す。コピーしたときなどはトーストで知らせる（src/ui/sharePanel.js）
+const invite = createInviteShare();
+function shareInvite() {
+  invite.share(invitePost()).then((message) => {
+    if (message) overlay.toast(message);
+  });
 }
 
 // タイトルの「ちがう子にする」：毛色の違う子に引き直す（デバッグで固定しているものはそのまま）。

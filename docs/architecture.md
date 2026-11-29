@@ -19,8 +19,13 @@ flowchart TD
     HTML["画面の土台・見た目<br/>index.html<br/>style.css<br/>game.js（生成物）"] --> MAIN
 
     MAIN["起動・ゲームループ・画面切替<br/>src/main.js"]
-    MAIN -->|"GameState"| TITLE["タイトル画面（「ちがう子にする」ボタン：押してもはじまらない）<br/>src/scenes/titleScene.js"]
-    TITLE -->|"onReroll（ちがう子にする）"| MAIN
+    MAIN -->|"GameState"| TITLE["タイトル画面（「ちがう子にする」ボタン・右上の「シェア」：どちらも押してもはじまらない）<br/>src/scenes/titleScene.js"]
+    TITLE -->|"onReroll（ちがう子にする）・onShare（シェア）"| MAIN
+    SHARECARD -->|"invitePost（紹介文：文・タグ・URL。結果や猫の名前は入れない）"| MAIN
+    MAIN -->|"紹介文"| INVITE["紹介のシェア createInviteShare：スマホ＝共有メニューに紹介文／PC・使えない・失敗＝Xを紹介文で開く／開けなければコピー。押したその場で呼ぶ。共有メニューの間の連打は受けない（sheetWaitSec たったらXへ）。共有メニューが一度失敗した・終わらなかったら、次からは使わず押したその場でXへ（遅れて届いた結果は無視）<br/>src/ui/sharePanel.js"]
+    SHARECARD -->|"xPostUrl"| INVITE
+    INVITE -->|"押したときだけ"| SHAREOUT
+    INVITE -->|"知らせる文（コピーした・できなかった。なければ null）→ トースト"| MAIN
     MAIN -->|"EndingId, trust, catName, from（昼の最後の猫の位置 renderer.shownPosition）, dayTime（renderer.shownDayTime）"| SLIDES["紙芝居の中身（純粋関数）：introSlides（毎回出す）・epilogueSlides（和解：膝で夕方→夜／通い猫：窓を開ける→後ろ姿で歩く→振り返る→消える→次の朝の庭。最後の信頼 nearTrust 以上で「もうすぐ」）・endingView（結果画面の背景）<br/>src/scenes/storySlides.js"]
     SLIDES -->|"Slide[] {text, sec, waitTap, view(t)}"| STORY["紙芝居（イントロ・エピローグ）：1枚ずつ文章と部屋の絵。自動で次へ・タップ（出てすぐは無視）・スキップ。クリーム色の覆い（.story-wipe）で切り替え<br/>src/scenes/storyScene.js"]
     MAIN -->|"slides, onDone"| STORY
@@ -32,7 +37,7 @@ flowchart TD
     MAIN -->|"GameState"| DAY["昼：駆け引き<br/>src/scenes/dayScene.js"]
     MAIN -->|"GameState"| NIGHT["夜：選択<br/>src/scenes/nightScene.js"]
     MAIN -->|"GameState, saved, newTitles（エピローグの始めに残した結果）"| END["エンディング<br/>src/scenes/endingScene.js"]
-    END -->|"day, endingId, catName, coat"| SHARECARD["シェアする画像と投稿文の中身（純粋関数）：shareCard・sharePost（猫の名前は入れない）・xPostUrl・shareView<br/>src/game/shareCard.js"]
+    END -->|"day, endingId, catName, coat"| SHARECARD["シェアする画像と投稿文の中身（純粋関数）：shareCard・sharePost（猫の名前は入れない）・xPostUrl・shareView・invitePost（タイトルの紹介文）<br/>src/game/shareCard.js"]
     SLIDES -->|"endingView"| SHARECARD
     SHARECARD -->|"ShareCard, {view, crop}（結果画面が coat, face, personality を添えて渡す）"| SHAREIMG["シェアする画像を描く（別の Canvas に部屋と猫を描いて切り取る。作れなければ null）<br/>src/render/shareImage.js"]
     RENDER -->|"createRenderer（別の Canvas）"| SHAREIMG
@@ -225,6 +230,7 @@ stateDiagram-v2
 - 紙芝居：`tests/story.test.js` は、イントロが何回目でも出てスキップで名前付けに進むこと（bundle() を偽の画面で起動して確かめる）、猫がいない庭に影を描かないこと、紙芝居の送り方（自動で進む秒数・タップ待ち・出てすぐのタップを無視・スキップ）と onDone が1回だけなこと、通い猫の「もうすぐ／まだ遠い」の境目（信頼70）、和解と通い猫のエピローグの流れ（夕方→夜、昼の最後の位置から窓へ歩いて消える）、結果画面の背景、枝がいつも（夜も）描かれることを確かめる
 - シェア：`tests/share.test.js` は、画像の文と投稿文、XのURLの変換、猫の名前が投稿文に入らないこと、押すまで何も起きず押した回だけ働くこと、コピー・X・画像の失敗、文字が枠に収まること、画像を作ってもゲームの描画が変わらないことを確かめる
 - シェアに画像を付ける：`tests/shareSheet.test.js` は、開いただけでは共有・コピーが起きないこと、スマホでは画像と文を1回だけ共有メニューに渡すこと、渡す文とファイル名に猫の名前が入らないこと、iPhoneの保存は画像だけを渡すこと、PCは画像をコピーしてからXを開くこと、使えない・やめた・失敗した・終わらないときの戻り道、連打と途中で閉じたときを確かめる
+- タイトルのシェア（紹介）：`tests/invite.test.js` は、紹介文が決めた文・タグ・URLの順で猫の名前や毛色を含まないこと、タイトルのボタンを押しても始まらないこと、作っただけでは何も呼ばないこと、スマホは共有メニューに紹介文だけを1回渡し、やめたら何もしないこと、PC・使えない・失敗のときはXを開き、開けなければコピーして知らせること、押したその場で呼ぶこと、共有メニューの間の連打、bundle() を偽の画面で起動してコピーとトーストまで届くことを確かめる
 - ちがう子にする：`tests/reroll.test.js` は、引き直すと毎回いまと違う毛色になり性格はその毛色のものになること、残り5色がまんべんなく出ること、変わるのは毛色・性格・顔だけなこと、デバッグの固定を守ること、タイトルのボタンを押しても始まらずほかの場所のタップでは始まること、引き直した子の毛色で名前付けの候補が出ること（bundle() を偽の画面で起動して確かめる）、前の毛色のまま消えてから新しい毛色で現れることを確かめる
 - 公開の準備：`tests/publish.test.js` は、`?debug=1` のときだけデバッグパネルが出ること、空の枠を隠すこと、投稿文とリンクに debug が入らないこと、リンク用の情報（OGP）と `SHARE.url` がそろっていること、`ogp.png`・`icon.png` の大きさ、「カカカ」がどの顔・どの立ち位置でも頭と重ならないこと、`tools/ogp/ogp.bundle.js` が最新かを確かめる
 - 公開用のファイル：`tests/site.test.js` は、公開するのが決めた6つだけなこと、元のファイルと中身が同じなこと（限定公開の検索よけの1行を除く）、`game.js` が古い・ファイルが足りない・余計なものがあるときは何も書かずに止まること、Git・通信・削除をしないことを、一時フォルダで確かめる

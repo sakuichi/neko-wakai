@@ -228,6 +228,16 @@ body {
   cursor: pointer;
 }
 .title-reroll::before { content: "↻ "; color: var(--accent-deep); }
+/* タイトル右上の「シェア」（紹介）。「タップではじめる」より目立たせない */
+.title-share {
+  position: absolute; top: 2cqh; right: 3cqw;
+  border: 0; border-radius: 999px;
+  background: rgba(255, 250, 243, 0.85); color: var(--ink-soft);
+  font: 3.4cqw var(--font);
+  padding: 0.6cqh 3.2cqw;
+  box-shadow: var(--shadow);
+  cursor: pointer;
+}
 .notebook-screen {
   position: absolute; left: 4cqw; right: 4cqw; top: 4cqh; bottom: 4cqh;
   display: flex; flex-direction: column;

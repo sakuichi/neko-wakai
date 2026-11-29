@@ -5,6 +5,7 @@
 // 共有メニューや画像のコピーが使えないときは、文だけでXを開き、ダウンロードで保存する
 import { SHARE } from '../data/params.js';
 import { SHARE_TEXT } from '../data/texts.js';
+import { xPostUrl } from '../game/shareCard.js';
 
 const browserActions = {
   // Xの投稿画面を新しいタブで開く（実際に投稿するかは、遊ぶ人がそこで決める）。開けたら true
@@ -47,6 +48,14 @@ const browserActions = {
     if (text !== undefined) data.text = text;
     return navigator.share(data);
   },
+  // 文だけを共有メニューに渡せるか（タイトルの「シェア」）
+  canShareText() {
+    if (!navigator.share) return false;
+    return !navigator.canShare || navigator.canShare({ text: SHARE_TEXT.invite });
+  },
+  shareText({ text }) {
+    return navigator.share({ text });
+  },
   canCopyImage() {
     return !!navigator.clipboard?.write && typeof ClipboardItem !== 'undefined';
   },
@@ -73,6 +82,62 @@ function ask(fn, fallback) {
   } catch {
     return fallback;
   }
+}
+
+// 呼んだ結果を Promise にする（その場で例外を投げたときは reject にする）
+function attempt(fn) {
+  try {
+    return Promise.resolve(fn());
+  } catch (e) {
+    return Promise.reject(e);
+  }
+}
+
+// タイトルの「シェア」（紹介）：スマホは共有メニューに紹介文を渡す。PC・使えない・失敗したときはXを紹介文で開き、
+// 開けなければ紹介文をコピーする。share(post) は、トーストに出す文（なければ null）を返す。
+// ブラウザは押した操作の中でないと共有メニューや新しいタブを止めるので、共有・X・コピーは await の前に呼ぶ。
+// 共有メニューが失敗した直後のXは止められることがあるので、一度うまくいかなかったら、次からは押したその場でXを開く
+export function createInviteShare({ actions = browserActions, now = () => performance.now() / 1000 } = {}) {
+  // 共有メニューを開いた時刻（終わったら null）
+  let sheetSince = null;
+  // 共有メニューが失敗した・終わらなかった（次からは使わない）
+  let sheetOff = false;
+
+  function toX(post) {
+    if (ask(() => actions.openUrl(xPostUrl(post)), false)) return Promise.resolve(null);
+    return attempt(() => actions.copy(post)).then(() => SHARE_TEXT.inviteCopied, () => SHARE_TEXT.copyFailed);
+  }
+
+  function share(post) {
+    // 共有メニューが開いている間の連打は受けない。sheetWaitSec たっても終わらなければ、使えないものとしてXへ
+    if (sheetSince !== null && !sheetOff) {
+      if (now() - sheetSince < SHARE.sheetWaitSec) return Promise.resolve(null);
+      sheetOff = true;
+      return toX(post);
+    }
+    const device = ask(() => actions.device(), 'pc');
+    if (sheetOff || (device !== 'ios' && device !== 'android') || !ask(() => actions.canShareText(), false)) return toX(post);
+    const since = now();
+    sheetSince = since;
+    const done = () => {
+      if (sheetSince === since) sheetSince = null;
+    };
+    return attempt(() => actions.shareText({ text: post })).then(
+      () => {
+        done();
+        return null;
+      },
+      (e) => {
+        done();
+        // やめたときは何もしない。終わらなくてもうXへ進んだあとに遅れて届いた失敗も、何もしない
+        if (e?.name === 'AbortError' || sheetOff) return null;
+        sheetOff = true;
+        return toX(post);
+      },
+    );
+  }
+
+  return { share };
 }
 
 // el: シェア画面を出す空の要素。閉じている間は hidden。

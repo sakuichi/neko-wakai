@@ -3037,6 +3037,9 @@ __modules['src/data/texts.js'] = (() => {
     saveFailed: '画像を保存できませんでした',
     imageFailed: '画像を作れませんでした',
     tags: ['#ネコと和解せよ', '#ネコ和解ゲーム'],
+    // タイトルの「シェア」（紹介）。文＋タグ＋URL で渡す（src/game/shareCard.js の invitePost）
+    invite: '膝に乗ってくれるまで、7日間。ネコのサインを読みとって、ネコと和解せよ。',
+    inviteCopied: '紹介文をコピーしました',
     reconciled: (day) => [`${day}日目で`, 'ネコと和解した'],
     notReconciled: ['7日かけても、', 'ネコと和解できなかった'],
     nameLine: (name, coat) => `ネコの名前：${name}（${coat}）`,
@@ -4265,158 +4268,6 @@ __modules['src/ui/pauseMenu.js'] = (() => {
   return { createPauseMenu };
 })();
 
-// ---- src/scenes/titleScene.js
-__modules['src/scenes/titleScene.js'] = (() => {
-  const { TITLE, NOTEBOOK_TEXT } = __modules['src/data/texts.js'];
-  const { drawCatPortrait } = __modules['src/render/renderer.js'];
-
-  // 「ねこ手帳」ボタンの猫の絵の細かさ（Canvas の画素数）。画面上の大きさは style.css の .title-notebook-icon で、文字の大きさに合わせる
-  const ICON_RES = 96;
-
-  // onNotebook: 「ねこ手帳」ボタン。onReroll: 「ちがう子にする」ボタン（何回でも押せる。はじめない）
-  // 画面のほかの場所をタップすると、はじめる
-  function createTitleScene({ screenEl, onStart, onNotebook, onReroll }) {
-    const node = document.createElement('div');
-    node.className = 'title-screen';
-    node.innerHTML = `
-      <div class="title-band">
-        <h1 class="title-logo"></h1>
-        <p class="title-sub"></p>
-        <div class="title-paws">ฅ^•ω•^ฅ</div>
-      </div>
-      <div class="title-start"></div>`;
-    node.querySelector('.title-logo').textContent = TITLE.main;
-    node.querySelector('.title-sub').textContent = TITLE.sub;
-    node.querySelector('.title-start').textContent = TITLE.start;
-    const notebook = document.createElement('button');
-    notebook.type = 'button';
-    notebook.className = 'title-notebook';
-    const icon = document.createElement('canvas');
-    icon.className = 'title-notebook-icon';
-    icon.width = ICON_RES;
-    icon.height = ICON_RES;
-    drawCatPortrait(icon, 'chatora');
-    const label = document.createElement('span');
-    label.textContent = NOTEBOOK_TEXT.open;
-    notebook.append(icon, label);
-    notebook.addEventListener('click', () => {
-      screenEl.replaceChildren();
-      onNotebook();
-    }, { once: true });
-    node.append(notebook);
-    const reroll = document.createElement('button');
-    reroll.type = 'button';
-    reroll.className = 'title-reroll';
-    reroll.textContent = TITLE.reroll;
-    reroll.addEventListener('click', () => onReroll?.());
-    node.append(reroll);
-    // 「ねこ手帳」「ちがう子にする」ボタンを押したときは、はじめない（押した操作は window まで伝わり、音の準備は始まる）
-    const start = (e) => {
-      if (e.target.closest?.('.title-notebook, .title-reroll')) return;
-      node.removeEventListener('pointerdown', start);
-      screenEl.replaceChildren();
-      onStart();
-    };
-    node.addEventListener('pointerdown', start);
-    screenEl.replaceChildren(node);
-
-    return {
-      name: 'title',
-      update() {},
-      view: () => ({ scene: 'title' }),
-    };
-  }
-  return { createTitleScene };
-})();
-
-// ---- src/scenes/nameScene.js
-__modules['src/scenes/nameScene.js'] = (() => {
-  // 1日目の最初：猫をアップにして、名前を付けてもらう。
-  const { NAME_TEXT } = __modules['src/data/texts.js'];
-
-  // 毛色に合った名前の候補から、毎回違う4つを選ぶ
-  function namePicks(coat, random = Math.random) {
-    const list = [...(NAME_TEXT.byCoat[coat] ?? NAME_TEXT.byCoat.chatora)];
-    const picks = [];
-    while (picks.length < 4 && list.length) picks.push(list.splice(Math.floor(random() * list.length), 1)[0]);
-    return picks;
-  }
-
-  // coat: 今回の猫の毛色（名前の候補を決める）。onBack: 「もどる」で、同じ猫のままタイトルに戻る
-  function createNameScene({ screenEl, coat, onDecide, onBack }) {
-    const node = document.createElement('div');
-    node.className = 'name-screen';
-
-    const band = document.createElement('div');
-    band.className = 'name-band';
-    const h2 = document.createElement('h2');
-    h2.textContent = NAME_TEXT.prompt;
-
-    const field = document.createElement('input');
-    field.type = 'text';
-    field.maxLength = NAME_TEXT.maxLength;
-    field.placeholder = NAME_TEXT.placeholder;
-    field.autocomplete = 'off';
-    field.enterKeyHint = 'done';
-
-    const picks = namePicks(coat);
-    const chips = document.createElement('div');
-    chips.className = 'name-chips';
-    for (const s of picks) {
-      const b = document.createElement('button');
-      b.type = 'button';
-      b.textContent = s;
-      b.addEventListener('click', () => {
-        field.value = s;
-      });
-      chips.append(b);
-    }
-    field.placeholder = picks[0];
-
-    const ok = document.createElement('button');
-    ok.type = 'button';
-    ok.className = 'name-ok';
-    ok.textContent = NAME_TEXT.ok;
-
-    const back = document.createElement('button');
-    back.type = 'button';
-    back.className = 'name-back';
-    back.textContent = NAME_TEXT.back;
-
-    // 名前を決めるか「もどる」を押したら、この画面を離れる（そのあとの操作は受け付けない）
-    let left = false;
-    function leave(then) {
-      if (left) return;
-      left = true;
-      field.blur();
-      screenEl.replaceChildren();
-      then();
-    }
-    const decide = () => leave(() => onDecide(cleanName(field.value) || picks[0]));
-    ok.addEventListener('click', decide);
-    back.addEventListener('click', () => leave(onBack));
-    field.addEventListener('keydown', (e) => {
-      if (e.key === 'Enter' && !e.isComposing) decide();
-    });
-
-    band.append(back, h2, field, chips, ok);
-    node.append(band);
-    screenEl.replaceChildren(node);
-
-    return {
-      name: 'name',
-      update() {},
-      view: () => ({ scene: 'name', closeup: true, cat: { mode: 'look', distance: 0 } }),
-    };
-  }
-
-  // 前後の空白と改行・制御文字を取り除き、長さを制限する
-  function cleanName(raw) {
-    return [...raw.replace(/[\u0000-\u001f\u007f]/g, '').trim()].slice(0, NAME_TEXT.maxLength).join('');
-  }
-  return { namePicks, createNameScene };
-})();
-
 // ---- src/game/events.js
 __modules['src/game/events.js'] = (() => {
   // イベント（4〜6日目）の進行。イベントの日は、いつもの様子の切り替え（src/game/catBrain.js の tick）の代わりにこれを使う。
@@ -5042,57 +4893,6 @@ __modules['src/scenes/dayScene.js'] = (() => {
   return { LAP_SHOW_SEC, soundsFor, createDayScene };
 })();
 
-// ---- src/scenes/nightScene.js
-__modules['src/scenes/nightScene.js'] = (() => {
-  const { NIGHT_TEXT, withName } = __modules['src/data/texts.js'];
-
-  // 夜の画面がふわっと出るまでの時間（style.css の .night-screen の fade-in と合わせる）
-  const NIGHT_FADE_SEC = 0.5;
-  const AWAY = { mode: 'relax', distance: 80 };
-
-  // 夜の画面が表示しきるまでは、猫を昼の終わりの場所に留める。そのあとは帰っていく（その場で消えて見えない。
-  // 消え方は src/render/renderer.js）
-  function nightCatPose(lastCat, t) {
-    return t < NIGHT_FADE_SEC ? lastCat : { ...AWAY, hidden: true };
-  }
-
-  // lastCat: 昼の終わりの猫の様子と距離。now: 実際の時刻（ミリ秒）。
-  // CSS のフェードは実際の時間で進むので、デバッグの倍速でも実際の時間で数える
-  function createNightScene({ screenEl, session, lastCat = AWAY, onChoose, now = () => performance.now() }) {
-    const startedAt = now();
-    const node = document.createElement('div');
-    node.className = 'night-screen';
-    const h2 = document.createElement('h2');
-    h2.textContent = NIGHT_TEXT.title(session.game.day);
-    const p = document.createElement('p');
-    p.textContent = withName(NIGHT_TEXT.prompt, session.game.catName);
-    node.append(h2, p);
-
-    for (const c of NIGHT_TEXT.choices) {
-      const b = document.createElement('button');
-      b.type = 'button';
-      b.className = 'choice';
-      b.textContent = c.label;
-      const small = document.createElement('small');
-      small.textContent = c.hint;
-      b.append(small);
-      b.addEventListener('click', () => {
-        screenEl.replaceChildren();
-        onChoose(c.id);
-      }, { once: true });
-      node.append(b);
-    }
-    screenEl.replaceChildren(node);
-
-    return {
-      name: 'night',
-      update() {},
-      view: () => ({ scene: 'night', cat: nightCatPose(lastCat, (now() - startedAt) / 1000) }),
-    };
-  }
-  return { NIGHT_FADE_SEC, nightCatPose, createNightScene };
-})();
-
 // ---- src/scenes/storySlides.js
 __modules['src/scenes/storySlides.js'] = (() => {
   // 紙芝居（イントロ・エピローグ）の中身。src/scenes/storyScene.js に渡す slides を作る（純粋関数）
@@ -5218,6 +5018,13 @@ __modules['src/game/shareCard.js'] = (() => {
     return lines.join('\n');
   }
 
+  // タイトルの「シェア」で渡す紹介文：紹介の文・タグ・URL（url が空なら付けない）。遊んだ結果や猫の名前は入れない
+  function invitePost(url = SHARE.url) {
+    const lines = [SHARE_TEXT.invite, SHARE_TEXT.tags.join(' ')];
+    if (url) lines.push(url);
+    return lines.join('\n');
+  }
+
   // Xの投稿画面を開くURL
   function xPostUrl(text) {
     return `${SHARE.xIntent}?text=${encodeURIComponent(text)}`;
@@ -5229,122 +5036,7 @@ __modules['src/game/shareCard.js'] = (() => {
     if (endingId === 'visitor') return { view: { ...view, catAt: { ...SHARE.gardenCat } }, crop: { ...SHARE.crop.garden } };
     return { view, crop: { ...SHARE.crop.lap } };
   }
-  return { shareCard, sharePost, xPostUrl, shareView };
-})();
-
-// ---- src/render/shareImage.js
-__modules['src/render/shareImage.js'] = (() => {
-  // シェアする画像を描く。部屋と猫は、ゲームと同じ描画（renderer.js）で別の Canvas に描いて切り取る
-  const { SHARE } = __modules['src/data/params.js'];
-  const { createRenderer, W, H } = __modules['src/render/renderer.js'];
-
-  // style.css の --font と同じ
-  const FONT = '"Hiragino Maru Gothic ProN", "Hiragino Maru Gothic Pro", "BIZ UDPGothic", "Yu Gothic UI", "Meiryo", sans-serif';
-  const COLOR = { paper: '#fdf6ec', ink: '#5a3e2b', soft: '#8a6d58', accent: '#d9823b', frame: '#e7cfb4', paw: 'rgba(244, 182, 194, 0.55)' };
-  // 部屋と猫を描く Canvas の幅。切り取って広げても線がぼやけない大きさにする
-  const SHOT_W = 1800;
-  // 膝に乗り終わった姿にするため、少し時間を進めてから使う（1.0秒ぶん。猫がまばたきを始める前）
-  const FRAMES = 10;
-  const FRAME_SEC = 0.1;
-
-  /**
-   * card: shareCard の結果、shot: shareView の結果（src/game/shareCard.js）
-   * @returns {string|null} PNG の data URL。作れなければ null
-   */
-  function createShareImage({ card, shot, coat, face, personality }) {
-    try {
-      const canvas = document.createElement('canvas');
-      canvas.width = SHARE.image.w;
-      canvas.height = SHARE.image.h;
-      const ctx = canvas.getContext('2d');
-      ctx.fillStyle = COLOR.paper;
-      ctx.fillRect(0, 0, canvas.width, canvas.height);
-      paw(ctx, 110, 120, 1.7, -0.4);
-      paw(ctx, 975, 110, 1.4, 0.4);
-      paw(ctx, 100, 1270, 1.4, 0.3);
-      paw(ctx, 985, 1265, 1.5, -0.3);
-      const room = drawShot(shot, { coat, face, personality });
-      drawPicture(ctx, room, shot.crop);
-      // 大きな Canvas のメモリを、すぐに手放す（何度も開いたときに、iOS の上限に届かないように）
-      room.width = 0;
-      room.height = 0;
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      fitText(ctx, card.headline[0], 62, 120, COLOR.ink, 700);
-      fitText(ctx, card.headline[1], 112, 235, COLOR.accent, 920);
-      fitText(ctx, card.type, 70, 1108, COLOR.ink, 900);
-      fitText(ctx, card.nameLine, 44, 1194, COLOR.soft, 820);
-      fitText(ctx, card.title, 40, 1284, COLOR.accent, 700);
-      return canvas.toDataURL('image/png');
-    } catch (e) {
-      console.warn('シェアする画像を作れませんでした', e);
-      return null;
-    }
-  }
-
-  function drawShot(shot, look) {
-    const canvas = document.createElement('canvas');
-    const renderer = createRenderer(canvas);
-    const draw = (i) => renderer.draw({ ...look, ...shot.view }, i * FRAME_SEC, FRAME_SEC);
-    // 途中は小さく描いて（重くならないように）、最後の1枚だけ大きく描く
-    canvas.width = W;
-    canvas.height = H;
-    for (let i = 0; i < FRAMES; i++) draw(i);
-    canvas.width = SHOT_W;
-    canvas.height = (SHOT_W / W) * H;
-    draw(FRAMES);
-    return canvas;
-  }
-
-  function drawPicture(ctx, canvas, crop) {
-    const P = SHARE.picture;
-    const k = SHOT_W / W;
-    ctx.save();
-    roundRect(ctx, P);
-    ctx.clip();
-    ctx.drawImage(canvas, crop.x * k, crop.y * k, crop.w * k, crop.h * k, P.x, P.y, P.w, P.h);
-    ctx.restore();
-    ctx.lineWidth = 10;
-    ctx.strokeStyle = COLOR.frame;
-    roundRect(ctx, P);
-    ctx.stroke();
-  }
-
-  // 角の丸い四角（ctx.roundRect は古いブラウザにないので、自分で描く）
-  function roundRect(ctx, { x, y, w, h, r }) {
-    ctx.beginPath();
-    ctx.moveTo(x + r, y);
-    ctx.arcTo(x + w, y, x + w, y + h, r);
-    ctx.arcTo(x + w, y + h, x, y + h, r);
-    ctx.arcTo(x, y + h, x, y, r);
-    ctx.arcTo(x, y, x + w, y, r);
-    ctx.closePath();
-  }
-
-  // 真ん中に1行。max の幅を超えるときは、文字を小さくして収める
-  function fitText(ctx, text, size, y, color, max) {
-    ctx.font = `bold ${size}px ${FONT}`;
-    const w = ctx.measureText(text).width;
-    if (w > max) ctx.font = `bold ${Math.floor((size * max) / w)}px ${FONT}`;
-    ctx.fillStyle = color;
-    ctx.fillText(text, SHARE.image.w / 2, y);
-  }
-
-  // すみの肉球
-  function paw(ctx, x, y, s, rot) {
-    ctx.save();
-    ctx.translate(x, y);
-    ctx.rotate(rot);
-    ctx.scale(s, s);
-    ctx.fillStyle = COLOR.paw;
-    for (const [dx, dy, rx, ry] of [[0, 8, 20, 16], [-24, -12, 8, 9], [-8, -24, 8, 9], [8, -24, 8, 9], [24, -12, 8, 9]]) {
-      ctx.beginPath();
-      ctx.ellipse(dx, dy, rx, ry, 0, 0, Math.PI * 2);
-      ctx.fill();
-    }
-    ctx.restore();
-  }
-  return { createShareImage };
+  return { shareCard, sharePost, invitePost, xPostUrl, shareView };
 })();
 
 // ---- src/ui/sharePanel.js
@@ -5356,6 +5048,7 @@ __modules['src/ui/sharePanel.js'] = (() => {
   // 共有メニューや画像のコピーが使えないときは、文だけでXを開き、ダウンロードで保存する
   const { SHARE } = __modules['src/data/params.js'];
   const { SHARE_TEXT } = __modules['src/data/texts.js'];
+  const { xPostUrl } = __modules['src/game/shareCard.js'];
 
   const browserActions = {
     // Xの投稿画面を新しいタブで開く（実際に投稿するかは、遊ぶ人がそこで決める）。開けたら true
@@ -5398,6 +5091,14 @@ __modules['src/ui/sharePanel.js'] = (() => {
       if (text !== undefined) data.text = text;
       return navigator.share(data);
     },
+    // 文だけを共有メニューに渡せるか（タイトルの「シェア」）
+    canShareText() {
+      if (!navigator.share) return false;
+      return !navigator.canShare || navigator.canShare({ text: SHARE_TEXT.invite });
+    },
+    shareText({ text }) {
+      return navigator.share({ text });
+    },
     canCopyImage() {
       return !!navigator.clipboard?.write && typeof ClipboardItem !== 'undefined';
     },
@@ -5424,6 +5125,62 @@ __modules['src/ui/sharePanel.js'] = (() => {
     } catch {
       return fallback;
     }
+  }
+
+  // 呼んだ結果を Promise にする（その場で例外を投げたときは reject にする）
+  function attempt(fn) {
+    try {
+      return Promise.resolve(fn());
+    } catch (e) {
+      return Promise.reject(e);
+    }
+  }
+
+  // タイトルの「シェア」（紹介）：スマホは共有メニューに紹介文を渡す。PC・使えない・失敗したときはXを紹介文で開き、
+  // 開けなければ紹介文をコピーする。share(post) は、トーストに出す文（なければ null）を返す。
+  // ブラウザは押した操作の中でないと共有メニューや新しいタブを止めるので、共有・X・コピーは await の前に呼ぶ。
+  // 共有メニューが失敗した直後のXは止められることがあるので、一度うまくいかなかったら、次からは押したその場でXを開く
+  function createInviteShare({ actions = browserActions, now = () => performance.now() / 1000 } = {}) {
+    // 共有メニューを開いた時刻（終わったら null）
+    let sheetSince = null;
+    // 共有メニューが失敗した・終わらなかった（次からは使わない）
+    let sheetOff = false;
+
+    function toX(post) {
+      if (ask(() => actions.openUrl(xPostUrl(post)), false)) return Promise.resolve(null);
+      return attempt(() => actions.copy(post)).then(() => SHARE_TEXT.inviteCopied, () => SHARE_TEXT.copyFailed);
+    }
+
+    function share(post) {
+      // 共有メニューが開いている間の連打は受けない。sheetWaitSec たっても終わらなければ、使えないものとしてXへ
+      if (sheetSince !== null && !sheetOff) {
+        if (now() - sheetSince < SHARE.sheetWaitSec) return Promise.resolve(null);
+        sheetOff = true;
+        return toX(post);
+      }
+      const device = ask(() => actions.device(), 'pc');
+      if (sheetOff || (device !== 'ios' && device !== 'android') || !ask(() => actions.canShareText(), false)) return toX(post);
+      const since = now();
+      sheetSince = since;
+      const done = () => {
+        if (sheetSince === since) sheetSince = null;
+      };
+      return attempt(() => actions.shareText({ text: post })).then(
+        () => {
+          done();
+          return null;
+        },
+        (e) => {
+          done();
+          // やめたときは何もしない。終わらなくてもうXへ進んだあとに遅れて届いた失敗も、何もしない
+          if (e?.name === 'AbortError' || sheetOff) return null;
+          sheetOff = true;
+          return toX(post);
+        },
+      );
+    }
+
+    return { share };
   }
 
   // el: シェア画面を出す空の要素。閉じている間は hidden。
@@ -5630,7 +5387,331 @@ __modules['src/ui/sharePanel.js'] = (() => {
     img.src = src;
     return img;
   }
-  return { createSharePanel };
+  return { createInviteShare, createSharePanel };
+})();
+
+// ---- src/scenes/titleScene.js
+__modules['src/scenes/titleScene.js'] = (() => {
+  const { TITLE, NOTEBOOK_TEXT, SHARE_TEXT } = __modules['src/data/texts.js'];
+  const { drawCatPortrait } = __modules['src/render/renderer.js'];
+
+  // 「ねこ手帳」ボタンの猫の絵の細かさ（Canvas の画素数）。画面上の大きさは style.css の .title-notebook-icon で、文字の大きさに合わせる
+  const ICON_RES = 96;
+
+  // onNotebook: 「ねこ手帳」ボタン。onReroll: 「ちがう子にする」ボタン（何回でも押せる。はじめない）。onShare: 右上の「シェア」（紹介。はじめない）
+  // 画面のほかの場所をタップすると、はじめる
+  function createTitleScene({ screenEl, onStart, onNotebook, onReroll, onShare }) {
+    const node = document.createElement('div');
+    node.className = 'title-screen';
+    node.innerHTML = `
+      <div class="title-band">
+        <h1 class="title-logo"></h1>
+        <p class="title-sub"></p>
+        <div class="title-paws">ฅ^•ω•^ฅ</div>
+      </div>
+      <div class="title-start"></div>`;
+    node.querySelector('.title-logo').textContent = TITLE.main;
+    node.querySelector('.title-sub').textContent = TITLE.sub;
+    node.querySelector('.title-start').textContent = TITLE.start;
+    const notebook = document.createElement('button');
+    notebook.type = 'button';
+    notebook.className = 'title-notebook';
+    const icon = document.createElement('canvas');
+    icon.className = 'title-notebook-icon';
+    icon.width = ICON_RES;
+    icon.height = ICON_RES;
+    drawCatPortrait(icon, 'chatora');
+    const label = document.createElement('span');
+    label.textContent = NOTEBOOK_TEXT.open;
+    notebook.append(icon, label);
+    notebook.addEventListener('click', () => {
+      screenEl.replaceChildren();
+      onNotebook();
+    }, { once: true });
+    node.append(notebook);
+    const reroll = document.createElement('button');
+    reroll.type = 'button';
+    reroll.className = 'title-reroll';
+    reroll.textContent = TITLE.reroll;
+    reroll.addEventListener('click', () => onReroll?.());
+    node.append(reroll);
+    const share = document.createElement('button');
+    share.type = 'button';
+    share.className = 'title-share';
+    share.textContent = SHARE_TEXT.open;
+    share.addEventListener('click', () => onShare?.());
+    node.append(share);
+    // 「ねこ手帳」「ちがう子にする」「シェア」ボタンを押したときは、はじめない（押した操作は window まで伝わり、音の準備は始まる）
+    const start = (e) => {
+      if (e.target.closest?.('.title-notebook, .title-reroll, .title-share')) return;
+      node.removeEventListener('pointerdown', start);
+      screenEl.replaceChildren();
+      onStart();
+    };
+    node.addEventListener('pointerdown', start);
+    screenEl.replaceChildren(node);
+
+    return {
+      name: 'title',
+      update() {},
+      view: () => ({ scene: 'title' }),
+    };
+  }
+  return { createTitleScene };
+})();
+
+// ---- src/scenes/nameScene.js
+__modules['src/scenes/nameScene.js'] = (() => {
+  // 1日目の最初：猫をアップにして、名前を付けてもらう。
+  const { NAME_TEXT } = __modules['src/data/texts.js'];
+
+  // 毛色に合った名前の候補から、毎回違う4つを選ぶ
+  function namePicks(coat, random = Math.random) {
+    const list = [...(NAME_TEXT.byCoat[coat] ?? NAME_TEXT.byCoat.chatora)];
+    const picks = [];
+    while (picks.length < 4 && list.length) picks.push(list.splice(Math.floor(random() * list.length), 1)[0]);
+    return picks;
+  }
+
+  // coat: 今回の猫の毛色（名前の候補を決める）。onBack: 「もどる」で、同じ猫のままタイトルに戻る
+  function createNameScene({ screenEl, coat, onDecide, onBack }) {
+    const node = document.createElement('div');
+    node.className = 'name-screen';
+
+    const band = document.createElement('div');
+    band.className = 'name-band';
+    const h2 = document.createElement('h2');
+    h2.textContent = NAME_TEXT.prompt;
+
+    const field = document.createElement('input');
+    field.type = 'text';
+    field.maxLength = NAME_TEXT.maxLength;
+    field.placeholder = NAME_TEXT.placeholder;
+    field.autocomplete = 'off';
+    field.enterKeyHint = 'done';
+
+    const picks = namePicks(coat);
+    const chips = document.createElement('div');
+    chips.className = 'name-chips';
+    for (const s of picks) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = s;
+      b.addEventListener('click', () => {
+        field.value = s;
+      });
+      chips.append(b);
+    }
+    field.placeholder = picks[0];
+
+    const ok = document.createElement('button');
+    ok.type = 'button';
+    ok.className = 'name-ok';
+    ok.textContent = NAME_TEXT.ok;
+
+    const back = document.createElement('button');
+    back.type = 'button';
+    back.className = 'name-back';
+    back.textContent = NAME_TEXT.back;
+
+    // 名前を決めるか「もどる」を押したら、この画面を離れる（そのあとの操作は受け付けない）
+    let left = false;
+    function leave(then) {
+      if (left) return;
+      left = true;
+      field.blur();
+      screenEl.replaceChildren();
+      then();
+    }
+    const decide = () => leave(() => onDecide(cleanName(field.value) || picks[0]));
+    ok.addEventListener('click', decide);
+    back.addEventListener('click', () => leave(onBack));
+    field.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' && !e.isComposing) decide();
+    });
+
+    band.append(back, h2, field, chips, ok);
+    node.append(band);
+    screenEl.replaceChildren(node);
+
+    return {
+      name: 'name',
+      update() {},
+      view: () => ({ scene: 'name', closeup: true, cat: { mode: 'look', distance: 0 } }),
+    };
+  }
+
+  // 前後の空白と改行・制御文字を取り除き、長さを制限する
+  function cleanName(raw) {
+    return [...raw.replace(/[\u0000-\u001f\u007f]/g, '').trim()].slice(0, NAME_TEXT.maxLength).join('');
+  }
+  return { namePicks, createNameScene };
+})();
+
+// ---- src/scenes/nightScene.js
+__modules['src/scenes/nightScene.js'] = (() => {
+  const { NIGHT_TEXT, withName } = __modules['src/data/texts.js'];
+
+  // 夜の画面がふわっと出るまでの時間（style.css の .night-screen の fade-in と合わせる）
+  const NIGHT_FADE_SEC = 0.5;
+  const AWAY = { mode: 'relax', distance: 80 };
+
+  // 夜の画面が表示しきるまでは、猫を昼の終わりの場所に留める。そのあとは帰っていく（その場で消えて見えない。
+  // 消え方は src/render/renderer.js）
+  function nightCatPose(lastCat, t) {
+    return t < NIGHT_FADE_SEC ? lastCat : { ...AWAY, hidden: true };
+  }
+
+  // lastCat: 昼の終わりの猫の様子と距離。now: 実際の時刻（ミリ秒）。
+  // CSS のフェードは実際の時間で進むので、デバッグの倍速でも実際の時間で数える
+  function createNightScene({ screenEl, session, lastCat = AWAY, onChoose, now = () => performance.now() }) {
+    const startedAt = now();
+    const node = document.createElement('div');
+    node.className = 'night-screen';
+    const h2 = document.createElement('h2');
+    h2.textContent = NIGHT_TEXT.title(session.game.day);
+    const p = document.createElement('p');
+    p.textContent = withName(NIGHT_TEXT.prompt, session.game.catName);
+    node.append(h2, p);
+
+    for (const c of NIGHT_TEXT.choices) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'choice';
+      b.textContent = c.label;
+      const small = document.createElement('small');
+      small.textContent = c.hint;
+      b.append(small);
+      b.addEventListener('click', () => {
+        screenEl.replaceChildren();
+        onChoose(c.id);
+      }, { once: true });
+      node.append(b);
+    }
+    screenEl.replaceChildren(node);
+
+    return {
+      name: 'night',
+      update() {},
+      view: () => ({ scene: 'night', cat: nightCatPose(lastCat, (now() - startedAt) / 1000) }),
+    };
+  }
+  return { NIGHT_FADE_SEC, nightCatPose, createNightScene };
+})();
+
+// ---- src/render/shareImage.js
+__modules['src/render/shareImage.js'] = (() => {
+  // シェアする画像を描く。部屋と猫は、ゲームと同じ描画（renderer.js）で別の Canvas に描いて切り取る
+  const { SHARE } = __modules['src/data/params.js'];
+  const { createRenderer, W, H } = __modules['src/render/renderer.js'];
+
+  // style.css の --font と同じ
+  const FONT = '"Hiragino Maru Gothic ProN", "Hiragino Maru Gothic Pro", "BIZ UDPGothic", "Yu Gothic UI", "Meiryo", sans-serif';
+  const COLOR = { paper: '#fdf6ec', ink: '#5a3e2b', soft: '#8a6d58', accent: '#d9823b', frame: '#e7cfb4', paw: 'rgba(244, 182, 194, 0.55)' };
+  // 部屋と猫を描く Canvas の幅。切り取って広げても線がぼやけない大きさにする
+  const SHOT_W = 1800;
+  // 膝に乗り終わった姿にするため、少し時間を進めてから使う（1.0秒ぶん。猫がまばたきを始める前）
+  const FRAMES = 10;
+  const FRAME_SEC = 0.1;
+
+  /**
+   * card: shareCard の結果、shot: shareView の結果（src/game/shareCard.js）
+   * @returns {string|null} PNG の data URL。作れなければ null
+   */
+  function createShareImage({ card, shot, coat, face, personality }) {
+    try {
+      const canvas = document.createElement('canvas');
+      canvas.width = SHARE.image.w;
+      canvas.height = SHARE.image.h;
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = COLOR.paper;
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      paw(ctx, 110, 120, 1.7, -0.4);
+      paw(ctx, 975, 110, 1.4, 0.4);
+      paw(ctx, 100, 1270, 1.4, 0.3);
+      paw(ctx, 985, 1265, 1.5, -0.3);
+      const room = drawShot(shot, { coat, face, personality });
+      drawPicture(ctx, room, shot.crop);
+      // 大きな Canvas のメモリを、すぐに手放す（何度も開いたときに、iOS の上限に届かないように）
+      room.width = 0;
+      room.height = 0;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      fitText(ctx, card.headline[0], 62, 120, COLOR.ink, 700);
+      fitText(ctx, card.headline[1], 112, 235, COLOR.accent, 920);
+      fitText(ctx, card.type, 70, 1108, COLOR.ink, 900);
+      fitText(ctx, card.nameLine, 44, 1194, COLOR.soft, 820);
+      fitText(ctx, card.title, 40, 1284, COLOR.accent, 700);
+      return canvas.toDataURL('image/png');
+    } catch (e) {
+      console.warn('シェアする画像を作れませんでした', e);
+      return null;
+    }
+  }
+
+  function drawShot(shot, look) {
+    const canvas = document.createElement('canvas');
+    const renderer = createRenderer(canvas);
+    const draw = (i) => renderer.draw({ ...look, ...shot.view }, i * FRAME_SEC, FRAME_SEC);
+    // 途中は小さく描いて（重くならないように）、最後の1枚だけ大きく描く
+    canvas.width = W;
+    canvas.height = H;
+    for (let i = 0; i < FRAMES; i++) draw(i);
+    canvas.width = SHOT_W;
+    canvas.height = (SHOT_W / W) * H;
+    draw(FRAMES);
+    return canvas;
+  }
+
+  function drawPicture(ctx, canvas, crop) {
+    const P = SHARE.picture;
+    const k = SHOT_W / W;
+    ctx.save();
+    roundRect(ctx, P);
+    ctx.clip();
+    ctx.drawImage(canvas, crop.x * k, crop.y * k, crop.w * k, crop.h * k, P.x, P.y, P.w, P.h);
+    ctx.restore();
+    ctx.lineWidth = 10;
+    ctx.strokeStyle = COLOR.frame;
+    roundRect(ctx, P);
+    ctx.stroke();
+  }
+
+  // 角の丸い四角（ctx.roundRect は古いブラウザにないので、自分で描く）
+  function roundRect(ctx, { x, y, w, h, r }) {
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.arcTo(x + w, y, x + w, y + h, r);
+    ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r);
+    ctx.arcTo(x, y, x + w, y, r);
+    ctx.closePath();
+  }
+
+  // 真ん中に1行。max の幅を超えるときは、文字を小さくして収める
+  function fitText(ctx, text, size, y, color, max) {
+    ctx.font = `bold ${size}px ${FONT}`;
+    const w = ctx.measureText(text).width;
+    if (w > max) ctx.font = `bold ${Math.floor((size * max) / w)}px ${FONT}`;
+    ctx.fillStyle = color;
+    ctx.fillText(text, SHARE.image.w / 2, y);
+  }
+
+  // すみの肉球
+  function paw(ctx, x, y, s, rot) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(rot);
+    ctx.scale(s, s);
+    ctx.fillStyle = COLOR.paw;
+    for (const [dx, dy, rx, ry] of [[0, 8, 20, 16], [-24, -12, 8, 9], [-8, -24, 8, 9], [8, -24, 8, 9], [24, -12, 8, 9]]) {
+      ctx.beginPath();
+      ctx.ellipse(dx, dy, rx, ry, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+  return { createShareImage };
 })();
 
 // ---- src/scenes/endingScene.js
@@ -6164,6 +6245,8 @@ __modules['src/main.js'] = (() => {
   const { createSound } = __modules['src/ui/sound.js'];
   const { createMusic } = __modules['src/ui/music.js'];
   const { createPauseMenu } = __modules['src/ui/pauseMenu.js'];
+  const { createInviteShare } = __modules['src/ui/sharePanel.js'];
+  const { invitePost } = __modules['src/game/shareCard.js'];
   const { createTitleScene } = __modules['src/scenes/titleScene.js'];
   const { createNameScene } = __modules['src/scenes/nameScene.js'];
   const { createDayScene } = __modules['src/scenes/dayScene.js'];
@@ -6258,7 +6341,15 @@ __modules['src/main.js'] = (() => {
 
   // タイトルの画面だけを出す（ねこ手帳から戻るときは、次の猫を選び直さない）
   function showTitle() {
-    scene = createTitleScene({ screenEl, onStart: goIntro, onNotebook: goNotebook, onReroll: rerollTitleCat });
+    scene = createTitleScene({ screenEl, onStart: goIntro, onNotebook: goNotebook, onReroll: rerollTitleCat, onShare: shareInvite });
+  }
+
+  // タイトルの「シェア」：紹介文を共有メニュー／Xに渡す。コピーしたときなどはトーストで知らせる（src/ui/sharePanel.js）
+  const invite = createInviteShare();
+  function shareInvite() {
+    invite.share(invitePost()).then((message) => {
+      if (message) overlay.toast(message);
+    });
   }
 
   // タイトルの「ちがう子にする」：毛色の違う子に引き直す（デバッグで固定しているものはそのまま）。

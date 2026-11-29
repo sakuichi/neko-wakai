@@ -1,12 +1,12 @@
-import { TITLE, NOTEBOOK_TEXT } from '../data/texts.js';
+import { TITLE, NOTEBOOK_TEXT, SHARE_TEXT } from '../data/texts.js';
 import { drawCatPortrait } from '../render/renderer.js';
 
 // 「ねこ手帳」ボタンの猫の絵の細かさ（Canvas の画素数）。画面上の大きさは style.css の .title-notebook-icon で、文字の大きさに合わせる
 const ICON_RES = 96;
 
-// onNotebook: 「ねこ手帳」ボタン。onReroll: 「ちがう子にする」ボタン（何回でも押せる。はじめない）
+// onNotebook: 「ねこ手帳」ボタン。onReroll: 「ちがう子にする」ボタン（何回でも押せる。はじめない）。onShare: 右上の「シェア」（紹介。はじめない）
 // 画面のほかの場所をタップすると、はじめる
-export function createTitleScene({ screenEl, onStart, onNotebook, onReroll }) {
+export function createTitleScene({ screenEl, onStart, onNotebook, onReroll, onShare }) {
   const node = document.createElement('div');
   node.className = 'title-screen';
   node.innerHTML = `
@@ -41,9 +41,15 @@ export function createTitleScene({ screenEl, onStart, onNotebook, onReroll }) {
   reroll.textContent = TITLE.reroll;
   reroll.addEventListener('click', () => onReroll?.());
   node.append(reroll);
-  // 「ねこ手帳」「ちがう子にする」ボタンを押したときは、はじめない（押した操作は window まで伝わり、音の準備は始まる）
+  const share = document.createElement('button');
+  share.type = 'button';
+  share.className = 'title-share';
+  share.textContent = SHARE_TEXT.open;
+  share.addEventListener('click', () => onShare?.());
+  node.append(share);
+  // 「ねこ手帳」「ちがう子にする」「シェア」ボタンを押したときは、はじめない（押した操作は window まで伝わり、音の準備は始まる）
   const start = (e) => {
-    if (e.target.closest?.('.title-notebook, .title-reroll')) return;
+    if (e.target.closest?.('.title-notebook, .title-reroll, .title-share')) return;
     node.removeEventListener('pointerdown', start);
     screenEl.replaceChildren();
     onStart();

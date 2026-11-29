@@ -22,6 +22,13 @@ export function sharePost({ day, endingId }, url = SHARE.url) {
   return lines.join('\n');
 }
 
+// タイトルの「シェア」で渡す紹介文：紹介の文・タグ・URL（url が空なら付けない）。遊んだ結果や猫の名前は入れない
+export function invitePost(url = SHARE.url) {
+  const lines = [SHARE_TEXT.invite, SHARE_TEXT.tags.join(' ')];
+  if (url) lines.push(url);
+  return lines.join('\n');
+}
+
 // Xの投稿画面を開くURL
 export function xPostUrl(text) {
   return `${SHARE.xIntent}?text=${encodeURIComponent(text)}`;
