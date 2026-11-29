@@ -212,7 +212,7 @@ for (const [key, value] of [
   ['og:title', PAGE_TITLE],
   ['og:description', PAGE_DESCRIPTION],
   ['og:url', PAGE_URL],
-  ['og:image', `${PAGE_URL}ogp.png`],
+  ['og:image', `${PAGE_URL}ogp.png?v=2`],
   ['og:image:width', '1200'],
   ['og:image:height', '630'],
   ['og:locale', 'ja_JP'],
