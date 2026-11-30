@@ -278,9 +278,10 @@ soundBtn.addEventListener('click', () => {
   sound.setEnabled(!sound.enabled);
   showSound();
 });
+// 画面の部品より先に準備する（capture）。iOS で戻ってからの最初のタップの音が、作り直す前の古い装置で鳴らされて消えないように
 for (const type of ['pointerdown', 'keydown']) {
-  window.addEventListener(type, sound.unlock);
-  window.addEventListener(type, music.unlock);
+  window.addEventListener(type, sound.unlock, true);
+  window.addEventListener(type, music.unlock, true);
 }
 
 // ほかのアプリやタブに切り替えたら、昼と夜の画面では一時停止しておく（戻ったら「つづける」で再開）

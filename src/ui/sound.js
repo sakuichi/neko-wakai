@@ -40,13 +40,31 @@ export function createSound() {
     }
   }
 
+  // iOS では、シェアや別のアプリに切り替えて戻ると、AudioContext が「interrupted」のまま戻らなかったり、
+  // 「running」なのに無音になったりする。状態からは見分けられないので、戻ってからの最初のタップで作り直す（docs/spec.md 13.2）
+  let stale = false;
+  if (typeof document !== 'undefined') {
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden && ac) stale = true;
+    });
+  }
+
+  function discard() {
+    ac.close().catch(() => {});
+    ac = null;
+    noise = null;
+    out = null;
+  }
+
   function unlock() {
     if (!enabled || failed) return;
+    if (ac && (stale || ac.state === 'interrupted')) discard();
+    stale = false;
     if (!ac) {
       const AC = window.AudioContext || window.webkitAudioContext;
       if (!AC || !prepare(AC)) return;
     }
-    if (ac.state === 'suspended') ac.resume();
+    if (ac.state !== 'running') ac.resume().catch(() => {});
   }
 
   function ready() {
@@ -192,7 +210,7 @@ export function createSound() {
       enabled = v;
       save(v);
       if (v) unlock();
-      else ac?.suspend();
+      else ac?.suspend().catch(() => {});
     },
   };
 }
