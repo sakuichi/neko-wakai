@@ -2775,7 +2775,7 @@ __modules['src/data/texts.js'] = (() => {
       sabatora: ['ぎん', 'すず', 'ねず', 'ぽんず', 'はい', 'もくもく'],
       cream: ['きなこ', 'ぷりん', 'こむぎ', 'まろん', 'かすてら', 'ミルク'],
       shiro: ['もち', 'ゆき', 'しらたま', 'まる', 'たま', 'ましろ'],
-      kuro: ['くろ', 'Holy Night', 'のり', 'あんこ', 'ごま', 'よる', 'クロエ'],
+      kuro: ['くろ', 'ホーリーナイト', 'のり', 'あんこ', 'ごま', 'よる', 'クロエ'],
     },
   };
 
@@ -3323,13 +3323,31 @@ __modules['src/ui/sound.js'] = (() => {
       }
     }
 
+    // iOS では、シェアや別のアプリに切り替えて戻ると、AudioContext が「interrupted」のまま戻らなかったり、
+    // 「running」なのに無音になったりする。状態からは見分けられないので、戻ってからの最初のタップで作り直す（docs/spec.md 13.2）
+    let stale = false;
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', () => {
+        if (document.hidden && ac) stale = true;
+      });
+    }
+
+    function discard() {
+      ac.close().catch(() => {});
+      ac = null;
+      noise = null;
+      out = null;
+    }
+
     function unlock() {
       if (!enabled || failed) return;
+      if (ac && (stale || ac.state === 'interrupted')) discard();
+      stale = false;
       if (!ac) {
         const AC = window.AudioContext || window.webkitAudioContext;
         if (!AC || !prepare(AC)) return;
       }
-      if (ac.state === 'suspended') ac.resume();
+      if (ac.state !== 'running') ac.resume().catch(() => {});
     }
 
     function ready() {
@@ -3475,7 +3493,7 @@ __modules['src/ui/sound.js'] = (() => {
         enabled = v;
         save(v);
         if (v) unlock();
-        else ac?.suspend();
+        else ac?.suspend().catch(() => {});
       },
     };
   }
@@ -4123,16 +4141,26 @@ __modules['src/ui/music.js'] = (() => {
       }
     }
 
-    function unlock() {
-      if (track === BGM_OFF || failed) return;
-      if (!ac && !prepare()) return;
-      if (ac.state === 'suspended' && !document.hidden) resume();
-      if (bgm.current !== track) bgm.play(BGM_SONGS.find((s) => s.id === track));
+    // iOS では、シェアや別のアプリに切り替えて戻ると、AudioContext が「interrupted」のまま戻らなかったり、
+    // 「running」なのに無音になったりする。状態からは見分けられないので、戻ってからの最初のタップで作り直す
+    // （BGM は曲の頭から鳴り直す。docs/spec.md 13.2）
+    let stale = false;
+
+    function discard() {
+      bgm.stop(0);
+      ac.close().catch(() => {});
+      ac = null;
+      bgm = null;
     }
 
-    // resume / suspend は Promise を返す。失敗しても遊べるので、未処理のエラーにしない
-    function resume() {
-      ac.resume().catch(() => {});
+    function unlock() {
+      if (track === BGM_OFF || failed) return;
+      if (ac && (stale || ac.state === 'interrupted')) discard();
+      stale = false;
+      if (!ac && !prepare()) return;
+      // resume は Promise を返す。失敗しても遊べるので、未処理のエラーにしない
+      if (ac.state !== 'running' && !document.hidden) ac.resume().catch(() => {});
+      if (bgm.current !== track) bgm.play(BGM_SONGS.find((s) => s.id === track));
     }
 
     function show() {
@@ -4150,11 +4178,11 @@ __modules['src/ui/music.js'] = (() => {
       else unlock();
     });
 
-    // 別のタブやアプリに切り替えている間は止めておく
+    // 別のタブやアプリに切り替えている間は止めておく。戻ったら、次のタップで作り直して鳴らす
     document.addEventListener('visibilitychange', () => {
-      if (!ac) return;
-      if (document.hidden) ac.suspend().catch(() => {});
-      else if (track !== BGM_OFF) resume();
+      if (!ac || !document.hidden) return;
+      ac.suspend().catch(() => {});
+      stale = true;
     });
 
     show();
@@ -6513,9 +6541,10 @@ __modules['src/main.js'] = (() => {
     sound.setEnabled(!sound.enabled);
     showSound();
   });
+  // 画面の部品より先に準備する（capture）。iOS で戻ってからの最初のタップの音が、作り直す前の古い装置で鳴らされて消えないように
   for (const type of ['pointerdown', 'keydown']) {
-    window.addEventListener(type, sound.unlock);
-    window.addEventListener(type, music.unlock);
+    window.addEventListener(type, sound.unlock, true);
+    window.addEventListener(type, music.unlock, true);
   }
 
   // ほかのアプリやタブに切り替えたら、昼と夜の画面では一時停止しておく（戻ったら「つづける」で再開）
